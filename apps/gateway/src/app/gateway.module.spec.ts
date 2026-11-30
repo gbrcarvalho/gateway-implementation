@@ -1,0 +1,54 @@
+import { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing"
+import { GatewayModule } from "./gateway.module.js";
+import request from 'supertest'
+import nock from 'nock'
+
+let app: INestApplication;
+
+beforeAll(async () => {
+  const module = await Test.createTestingModule({ imports: [GatewayModule] }).compile();
+  app = module.createNestApplication();
+  await app.init();
+});
+
+afterEach(() => nock.cleanAll());
+afterAll(() => app.close());
+
+it('should return ok when GET /health', async () => {
+  const res = await request(app.getHttpServer())
+    .get('/health')
+    .expect(200, {
+      health: 'ok'
+    }); // isso é um DTO, tratar como tal, criando um arquivo para ele
+
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({
+    health: 'ok'
+  })
+});
+
+it('should -> host:gateway_port/auth/login to host:users_port/users/login', async () => {
+  const destiny = nock('http://localhost:4002/')
+    .post('/users/login', {})
+    .reply(200, {});
+
+  await request(app.getHttpServer())
+    .post('/auth/login')
+    .send({})
+    .expect(200, {});
+
+  expect(destiny.isDone()).toBe(true);
+});
+
+it('should -> host:gateway_port/auth/login to host:users_port/users/login with error', async () => {
+  const destiny = nock('http://localhost:4002/')
+    .post('/users/login', {})
+    .reply(401, { statusCode: 401, message: 'Unauthorized' });
+
+  const res = await request(app.getHttpServer())
+    .post('/auth/login').send({})
+
+  expect(res.status).toBe(401);
+  expect(destiny.isDone()).toBe(true);
+});
