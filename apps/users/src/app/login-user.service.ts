@@ -14,15 +14,21 @@ function findByEmail(email: string) {
   return user
 }
 
+export type LoginUserCredentials = {
+  email: string,
+  password: string
+}
+
+export type LoginToken = {
+  type: 'Bearer',
+  accessToken: string
+}
+
 @Injectable()
-export class AppService {
+export class LoginUserService {
   constructor() {}
 
-  getHello(): string {
-    return 'Hello World!';
-  }
-
-  login(credentials: { email: string, password: string }) {
+  execute(credentials: LoginUserCredentials): LoginToken {
     const { email, password } = credentials
     const existingUser = findByEmail(email)
 
@@ -30,8 +36,8 @@ export class AppService {
     if (existingUser.password != password) throw new InvalidCredentials()
 
     return {
-      accessToken: 'fucking-token',
-      type: 'Bearer'
+      type: 'Bearer',
+      accessToken: 'fucking-token'
     }
   }
 }

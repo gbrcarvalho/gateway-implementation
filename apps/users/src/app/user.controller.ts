@@ -1,15 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, UseFilters } from '@nestjs/common';
-import { AppService } from './app.service.js';
+import { LoginUserService } from './login-user.service.js';
 import { InvalidCredentialsFilter } from './invalid-credentials.filter.js';
 
 @Controller('users')
-export class AppController {
-  constructor(private readonly appService: AppService) {}
+export class UserController {
+  constructor(private readonly loginService: LoginUserService) {}
 
-  @Get()
-  getHello(): string {
-    return this.appService.getHello();
-  }
+  // adicionar um dto com pipe validators
 
   @UseFilters(InvalidCredentialsFilter)
   @HttpCode(200)
@@ -17,7 +14,7 @@ export class AppController {
   async login(@Body() body: { email: string, password: string }) {
     const { email, password } = body
 
-    return this.appService.login({
+    return this.loginService.execute({
       email,
       password
     })
