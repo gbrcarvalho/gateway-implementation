@@ -1,5 +1,7 @@
-import { InvalidCredentials } from "./errors.js"
+import { InvalidCredentials } from "../domain/errors.js"
 import { LoginUserCredentials, LoginUserService } from "./login-user.service.js"
+import { MockUserRepository } from "../mocks/mock-user.repository.js"
+import { MockTokenGenerator } from "../mocks/mock-token-generator.service.js"
 
 describe('Login Feature', () => {
   let loginService: LoginUserService
@@ -19,20 +21,23 @@ describe('Login Feature', () => {
   }
 
   beforeEach(() => {
-    loginService = new LoginUserService()
+    loginService = new LoginUserService(
+      new MockUserRepository(),
+      new MockTokenGenerator()
+    )
   })
 
-  it('should return an access token when login succesful', () => {
-    const token = loginService.execute(validCredentials)
+  it('should return an access token when login succesful', async () => {
+    const token = await loginService.execute(validCredentials)
     expect(token.type).toBe('Bearer')
     expect(token.accessToken).toBeTypeOf('string')
   })
 
   it('should throw an error when wrong password', () => {
-    expect(() => loginService.execute(wrongPassword)).toThrow(InvalidCredentials)
+    expect(() => loginService.execute(wrongPassword)).rejects.toThrow(InvalidCredentials)
   })
 
   it('should throw an error when non existing email', () => {
-    expect(() => loginService.execute(nonExistingEmail)).toThrow(InvalidCredentials)
+    expect(() => loginService.execute(nonExistingEmail)).rejects.toThrow(InvalidCredentials)
   })
 })

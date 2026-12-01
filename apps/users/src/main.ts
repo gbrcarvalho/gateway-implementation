@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { UserModule } from './app/user.module.js';
+import { UserModule } from './infra/user.module.js';
 
 async function bootstrap() {
   const PORT = process.env.PORT ?? 4002

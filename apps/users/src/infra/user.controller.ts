@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, UseFilters } from '@nestjs/common';
-import { LoginUserService } from './login-user.service.js';
+import { LoginUserService } from '../application/login-user.service.js';
 import { InvalidCredentialsFilter } from './invalid-credentials.filter.js';
 
 @Controller('users')
