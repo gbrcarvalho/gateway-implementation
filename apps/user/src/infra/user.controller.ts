@@ -7,8 +7,6 @@ import { LoginUserDto, LoginUserResDto } from './dtos/login-user.dto.js';
 export class UserController {
   constructor(private readonly loginService: LoginUserService) {}
 
-  // adicionar um dto com pipe validators
-
   @UseFilters(InvalidCredentialsFilter)
   @HttpCode(200)
   @Post('login')
