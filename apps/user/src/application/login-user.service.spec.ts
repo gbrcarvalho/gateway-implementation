@@ -33,11 +33,11 @@ describe('Login Feature', () => {
     expect(token.accessToken).toBeTypeOf('string')
   })
 
-  it('should throw an error when wrong password', () => {
-    expect(() => loginService.execute(wrongPassword)).rejects.toThrow(InvalidCredentials)
+  it('should throw an error when wrong password', async () => {
+    await expect(() => loginService.execute(wrongPassword)).rejects.toThrow(InvalidCredentials)
   })
 
-  it('should throw an error when non existing email', () => {
-    expect(() => loginService.execute(nonExistingEmail)).rejects.toThrow(InvalidCredentials)
+  it('should throw an error when non existing email', async () => {
+    await expect(() => loginService.execute(nonExistingEmail)).rejects.toThrow(InvalidCredentials)
   })
 })

@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, UseFilters } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, UseFilters, ValidationPipe } from '@nestjs/common';
 import { LoginUserService } from '../application/login-user.service.js';
 import { InvalidCredentialsFilter } from './invalid-credentials.filter.js';
+import { LoginUserDto, LoginUserResDto } from './dtos/login-user.dto.js';
 
-@Controller('users')
+@Controller('user')
 export class UserController {
   constructor(private readonly loginService: LoginUserService) {}
 
@@ -11,10 +12,10 @@ export class UserController {
   @UseFilters(InvalidCredentialsFilter)
   @HttpCode(200)
   @Post('login')
-  async login(@Body() body: { email: string, password: string }) {
+  async login(@Body() body: LoginUserDto): Promise<LoginUserResDto> {
     const { email, password } = body
 
-    return this.loginService.execute({
+    return await this.loginService.execute({
       email,
       password
     })
