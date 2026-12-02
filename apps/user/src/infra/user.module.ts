@@ -7,6 +7,9 @@ import { TokenGenerator } from '../domain/outbound-ports.js';
 import { MockTokenGenerator } from '../mocks/mock-token-generator.service.js';
 import { JwtModule } from '@nestjs/jwt';
 import { TokenGeneratorService } from './token-generator.service.js';
+import { InMemoryTokenRepository } from './in-memory-token-repository.js';
+import { RevokedTokenRepository } from '../domain/outbound-ports.js';
+import { LogoutUserService } from '../application/logout-user.service.js';
 
 @Module({
   imports: [
@@ -18,8 +21,10 @@ import { TokenGeneratorService } from './token-generator.service.js';
   controllers: [UserController],
   providers: [
     LoginUserService,
+    LogoutUserService,
     { provide: UserRepository, useClass: MockUserRepository },
     { provide: TokenGenerator, useClass: TokenGeneratorService },
+    { provide: RevokedTokenRepository, useClass: InMemoryTokenRepository },
   ],
 })
 export class UserModule {}

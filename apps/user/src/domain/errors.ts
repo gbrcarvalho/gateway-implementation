@@ -3,3 +3,9 @@ export class InvalidCredentials extends Error {
     super('Invalid credentials!')
   }
 }
+
+export class TokenRevoked extends Error {
+  constructor() {
+    super('Token is Revoked')
+  }
+}

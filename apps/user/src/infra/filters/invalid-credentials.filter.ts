@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { InvalidCredentials } from '../domain/errors.js';
+import { InvalidCredentials } from '../../domain/errors.js';
 
 @Catch(InvalidCredentials)
 export class InvalidCredentialsFilter implements ExceptionFilter {

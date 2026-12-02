@@ -8,3 +8,8 @@ export abstract class UserRepository {
 export abstract class TokenGenerator {
   abstract generate(tokenData: TokenGenerationData): string
 }
+
+export abstract class RevokedTokenRepository {
+  abstract revoke(jti: string, exp: number): void
+  abstract isRevoked(jti: string): boolean
+}
