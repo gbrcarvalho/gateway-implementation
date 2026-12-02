@@ -70,9 +70,10 @@ tsconfig da raiz — isso coloca duas cópias do NestJS no mesmo programa e queb
 - `src/app/gateway.module.ts` -> módulo raiz; registra `GatewayController`,
   `AuthController`, `HttpModule`, `JwtModule` (mesmo segredo do `user`), `AuthGuard`,
   o provider `TokenVerificator` e o `GatewayExceptionFilter` global.
-- `src/app/gateway.controller.ts` -> `GET /health` e `POST /auth/logout` (protegido pelo
-  `AuthGuard`), que encaminha `{ jti, exp }` do token para o serviço `user`.
-- `src/app/auth/auth.controller.ts` -> proxy de login com `HttpService` + `firstValueFrom`.
+- `src/app/gateway.controller.ts` -> `GET /health`.
+- `src/app/auth/auth.controller.ts` -> proxies de `/auth/login` e `/auth/logout` com
+  `HttpService` + `firstValueFrom`; o logout é protegido pelo `AuthGuard` e encaminha
+  `{ jti, exp }` do token para o serviço `user`.
 - `src/app/gateway-exception.filter.ts` -> normaliza erros remotos (`{ statusCode, message }`)
   e `HttpException` para o mesmo formato de resposta, com `timestamp`.
 - O gateway é **fino**: sem regra de negócio. Ele valida pouco, repassa e traduz erros.
