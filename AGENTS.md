@@ -9,8 +9,8 @@ Monorepo **sem workspaces npm** com dois serviços NestJS independentes, em ESM 
 
 | App            | Porta padrão | Responsabilidade                                              |
 | -------------- | ------------ | ------------------------------------------------------------- |
-| `apps/gateway` | 4001         | API gateway: expõe rotas e faz proxy HTTP para os serviços    |
-| `apps/user`    | 4002         | Serviço de usuários: login/logout, JWT e revogação de token   |
+| `apps/gateway` | 4001         | API gateway: expõe rotas, faz proxy e revoga tokens           |
+| `apps/user`    | 4002         | Serviço de usuários: login e emissão de JWT                   |
 
 `utils/` contém helpers compartilhados (`joinUrl`, classe `Requests`), sem build próprio.
 
@@ -18,7 +18,7 @@ Monorepo **sem workspaces npm** com dois serviços NestJS independentes, em ESM 
 
 ```
 cliente -> gateway (4001) -> /auth/login -> user (4002) /user/login -> JWT
-cliente -> gateway (4001) -> /auth/logout (AuthGuard) -> user (4002) /user/logout -> revogação
+cliente -> gateway (4001) -> /auth/logout (AuthGuard + revogação local) -> 200
 ```
 
 As rotas do gateway ficam centralizadas em `apps/gateway/src/app/routes.ts`
@@ -31,9 +31,8 @@ nova, registre-a lá em vez de espalhar strings pelo código.
 | --- | --- | --- | --- |
 | gateway | GET | `/health` | não |
 | gateway | POST | `/auth/login` | não |
-| gateway | POST | `/auth/logout` | `AuthGuard` (Bearer) |
+| gateway | POST | `/auth/logout` | `AuthGuard` (Bearer), revoga localmente |
 | user | POST | `/user/login` | não |
-| user | POST | `/user/logout` | não |
 
 ## Comandos
 
@@ -62,50 +61,55 @@ tsconfig da raiz — isso coloca duas cópias do NestJS no mesmo programa e queb
 ### `apps/gateway` (ports & adapters leve)
 
 - `src/main.ts` -> bootstrap, porta via `PORT` (fallback 4001).
-- `src/domain/outbound-ports.ts` -> porta `TokenVerificator` (abstrata) e o tipo `TokenPayload`.
+- `src/domain/outbound-ports.ts` -> portas `TokenVerificator` e `RevokedTokenRepository`
+  (abstratas) e o tipo `TokenPayload`.
+- `src/application/logout.service.ts` -> `LogoutService`, revoga o token no repositório.
 - `src/infra/token-verificator.service.ts` -> `TokenVerificatorService`, implementa
   `TokenVerificator` usando `JwtService.verify`.
+- `src/infra/in-memory-token-repository.ts` -> `InMemoryTokenRepository`, guarda os `jti`
+  revogados em memória e agenda a limpeza com `setTimeout` usando `exp`.
 - `src/app/auth/auth.guard.ts` -> `AuthGuard` (CanActivate): extrai o Bearer token, valida via
-  `TokenVerificator` e injeta o payload em `request.user`; responde 401 se ausente/inválido.
-- `src/app/gateway.module.ts` -> módulo raiz; registra `GatewayController`,
-  `AuthController`, `HttpModule`, `JwtModule` (mesmo segredo do `user`), `AuthGuard`,
-  o provider `TokenVerificator` e o `GatewayExceptionFilter` global.
+  `TokenVerificator`, rejeita token revogado e injeta o payload em `request.user`.
+- `src/app/gateway.module.ts` -> módulo raiz; registra `GatewayController`, `AuthController`,
+  `HttpModule`, `JwtModule` (mesmo segredo do `user`), `AuthGuard`, `LogoutService` e os
+  providers `TokenVerificator`/`RevokedTokenRepository`, além do `GatewayExceptionFilter`.
 - `src/app/gateway.controller.ts` -> `GET /health`.
-- `src/app/auth/auth.controller.ts` -> proxies de `/auth/login` e `/auth/logout` com
-  `HttpService` + `firstValueFrom`; o logout é protegido pelo `AuthGuard` e encaminha
-  `{ jti, exp }` do token para o serviço `user`.
+- `src/app/auth/auth.controller.ts` -> proxy de `/auth/login`; `/auth/logout` é protegido pelo
+  `AuthGuard` e revoga o token localmente (não chama o `user`).
 - `src/app/gateway-exception.filter.ts` -> normaliza erros remotos (`{ statusCode, message }`)
   e `HttpException` para o mesmo formato de resposta, com `timestamp`.
+- `src/mocks/` -> `MockRevokedTokenRepository` (usado nos testes).
 - O gateway é **fino**: sem regra de negócio. Ele valida pouco, repassa e traduz erros.
-  Também separa porta (`domain/`) de adapter (`infra/`), mas sem camada de aplicação — o
-  controller orquestra o proxy.
+  Separa porta (`domain/`) de adapter (`infra/`), com uma camada de aplicação mínima
+  (`LogoutService`); o controller orquestra o proxy.
 
 ### `apps/user` (hexagonal / ports & adapters)
 
 - `src/domain/` -> entidades (`user.ts`), erros de domínio (`errors.ts`) e portas
-  abstratas (`outbound-ports.ts`: `UserRepository`, `TokenGenerator`, `RevokedTokenRepository`).
-- `src/application/` -> casos de uso (`login-user.service.ts`, `logout-user.service.ts`),
-  com specs ao lado (`login-user.service.spec.ts`, `logout-user.service.spec.ts`).
-  Dependem apenas das portas do domínio, nunca de infraestrutura.
-- `src/infra/` -> adapters: controller, DTOs (`class-validator`), filtros de exceção,
-  `TokenGeneratorService` (JWT via `JwtModule`), `InMemoryTokenRepository`, `user.module.ts`.
+  abstratas (`outbound-ports.ts`: `UserRepository`, `TokenGenerator`).
+- `src/application/` -> caso de uso de login (`login-user.service.ts` + spec).
+  Depende apenas das portas do domínio, nunca de infraestrutura.
+- `src/infra/` -> adapters: controller (só login), DTOs (`class-validator`), filtro de
+  credenciais inválidas, `TokenGeneratorService` (JWT via `JwtModule`), `user.module.ts`.
 - `src/mocks/` -> implementações fake usadas no módulo e nos testes:
-  `MockUserRepository`, `MockTokenGenerator`, `MockRevokedTokenRepository`.
+  `MockUserRepository`, `MockTokenGenerator`.
 - `src/main.ts` -> habilita `ValidationPipe` global; porta via `PORT` (fallback 4002).
 
 Regra: dependências apontam para dentro (`infra -> application -> domain`). Serviços de
 aplicação não importam `@nestjs/*` de infraestrutura além de `@Injectable`.
+
+O `user` **emite** o JWT; validação e revogação ficam no gateway.
 
 ### Testes
 
 | Feature | Spec |
 | --- | --- |
 | Login (caso de uso) | `apps/user/src/application/login-user.service.spec.ts` |
-| Logout (caso de uso) | `apps/user/src/application/logout-user.service.spec.ts` |
 | Contrato HTTP do `user` (login) | `apps/user/src/infra/user.module.spec.ts` |
 | Geração de token JWT | `apps/user/src/infra/token-generator.service.spec.ts` |
-| `AuthGuard` (Bearer, 401, payload) | `apps/gateway/src/app/auth/auth.guard.spec.ts` |
-| Health e contratos de proxy do gateway (login/logout) | `apps/gateway/src/app/gateway.module.spec.ts` |
+| Logout (gateway) | `apps/gateway/src/application/logout.service.spec.ts` |
+| `AuthGuard` (Bearer, 401, payload, revogação) | `apps/gateway/src/app/auth/auth.guard.spec.ts` |
+| Health, proxy de login e revogação no gateway | `apps/gateway/src/app/gateway.module.spec.ts` |
 
 ## Convenções
 
@@ -129,16 +133,15 @@ aplicação não importam `@nestjs/*` de infraestrutura além de `@Injectable`.
 ## Pontos de atenção (dívida técnica conhecida)
 
 - A rota de destino em `routes.ts` precisa espelhar o path real do controller do `user`
-  (`@Controller('user')` -> `/user/login`, `/user/logout`); há teste de contrato em
+  (`/user/login`); o logout é local no gateway. Há teste de contrato em
   `apps/gateway/src/app/gateway.module.spec.ts`.
 - Portas e URLs estão hardcoded em `routes.ts`; `PORT` só afeta o listen.
 - Segredo JWT hardcoded nos dois apps (`apps/user/src/infra/user.module.ts` e
   `apps/gateway/src/app/gateway.module.ts`) e precisa ser o mesmo — não usar em produção.
-- O `TokenPayload` do gateway inclui `exp` porque o logout encaminha `{ jti, exp }` para o
-  `user`, que valida `exp` com `@IsPositive` e usa `exp * 1000` para expirar a revogação.
-  `exp` é claim padrão do JWT, devolvido por `JwtService.verify`.
-- O `AuthGuard` valida assinatura/expiração localmente, mas **não consulta a lista de
-  revogação** do `user`: um token revogado continua aceito no gateway até expirar.
-- `apps/user/src/infra/in-memory-token-repository.ts` perde estado ao reiniciar.
+- O `TokenPayload` do gateway inclui `exp` porque `InMemoryTokenRepository.revoke` usa
+  `exp * 1000` para agendar a limpeza; `exp` é claim padrão do JWT, devolvido por
+  `JwtService.verify`.
+- A lista de revogados é **em memória e por instância** do gateway: reiniciar ou escalar
+  horizontalmente perde a revogação. Para produção, usar store compartilhado (Redis/DB).
 - `utils/requests.ts` contém `console.log` de debug.
 - `apps/user/dist/` está versionado/gerado no diretório do app.

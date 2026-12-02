@@ -10,7 +10,6 @@ export const routes = {
     },
     logout: {
       $: 'logout',
-      destiny: 'http://localhost:4002/user/logout', // USERS_URL + logout_route
       gateway: 'http://localhost:4001/auth/logout'
     }
   }

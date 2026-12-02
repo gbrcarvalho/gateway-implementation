@@ -3,10 +3,14 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { routes } from '../routes.js';
 import { AuthGuard, type AuthenticatedRequest } from './auth.guard.js';
+import { LogoutService } from '../../application/logout.service.js';
 
 @Controller(routes.auth.$)
 export class AuthController {
-  constructor(private readonly http: HttpService) {}
+  constructor(
+    private readonly http: HttpService,
+    private readonly logoutService: LogoutService,
+  ) {}
 
   @HttpCode(200)
   @Post(routes.auth.login.$)
@@ -24,10 +28,6 @@ export class AuthController {
   async logout(@Req() request: AuthenticatedRequest) {
     const { jti, exp } = request.user
 
-    const { data } = await firstValueFrom(
-      this.http.post(routes.auth.logout.destiny, { jti, exp })
-    )
-
-    return data
+    this.logoutService.execute(jti, exp)
   }
 }

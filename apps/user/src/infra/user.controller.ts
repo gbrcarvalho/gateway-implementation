@@ -2,16 +2,10 @@ import { Body, Controller, HttpCode, Post, UseFilters } from '@nestjs/common';
 import { LoginUserService } from '../application/login-user.service.js';
 import { InvalidCredentialsFilter } from './filters/invalid-credentials.filter.js';
 import { LoginUserDto, LoginUserResDto } from './dtos/login-user.dto.js';
-import { LogoutUserDto } from './dtos/logout-user.dto.js';
-import { LogoutUserService } from '../application/logout-user.service.js';
-import { TokenRevokedFilter } from './filters/token-revoked.filter.js';
 
 @Controller('user')
 export class UserController {
-  constructor(
-    private readonly loginService: LoginUserService,
-    private readonly logoutService: LogoutUserService
-  ) {}
+  constructor(private readonly loginService: LoginUserService) {}
 
   @UseFilters(InvalidCredentialsFilter)
   @HttpCode(200)
@@ -23,13 +17,5 @@ export class UserController {
       email,
       password
     })
-  }
-
-  @UseFilters(TokenRevokedFilter)
-  @HttpCode(200)
-  @Post('logout')
-  async logout(@Body() body: LogoutUserDto): Promise<void> {
-    const { jti, exp } = body
-    this.logoutService.execute(jti, exp)
   }
 }

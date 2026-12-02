@@ -1,4 +1,4 @@
-import { RevokedTokenRepository } from "../domain/outbound-ports.js"
+import { RevokedTokenRepository } from '../domain/outbound-ports.js'
 
 export class InMemoryTokenRepository implements RevokedTokenRepository {
   private revokedTokensMap = new Map<string, boolean>()

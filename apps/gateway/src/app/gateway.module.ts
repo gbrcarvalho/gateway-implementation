@@ -6,8 +6,10 @@ import { APP_FILTER } from '@nestjs/core';
 import { GatewayExceptionFilter } from './gateway-exception.filter.js';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthGuard } from './auth/auth.guard.js';
-import { TokenVerificator } from '../domain/outbound-ports.js';
+import { LogoutService } from '../application/logout.service.js';
+import { RevokedTokenRepository, TokenVerificator } from '../domain/outbound-ports.js';
 import { TokenVerificatorService } from '../infra/token-verificator.service.js';
+import { InMemoryTokenRepository } from '../infra/in-memory-token-repository.js';
 
 @Module({
   imports: [
@@ -21,7 +23,9 @@ import { TokenVerificatorService } from '../infra/token-verificator.service.js';
   providers: [
     { provide: APP_FILTER, useClass: GatewayExceptionFilter },
     { provide: TokenVerificator, useClass: TokenVerificatorService },
+    { provide: RevokedTokenRepository, useClass: InMemoryTokenRepository },
     AuthGuard,
+    LogoutService,
   ],
 })
 export class GatewayModule {}

@@ -3,19 +3,16 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { UserController } from './user.controller.js';
 import { LoginUserService } from '../application/login-user.service.js';
-import { LogoutUserService } from '../application/logout-user.service.js';
 
 describe('POST /user/login', () => {
   let app: INestApplication;
   const loginService = { execute: vi.fn() }
-  const logoutService = { execute: vi.fn() }
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [UserController],
       providers: [
         { provide: LoginUserService, useValue: loginService },
-        { provide: LogoutUserService, useValue: logoutService }
       ],
     }).compile();
 

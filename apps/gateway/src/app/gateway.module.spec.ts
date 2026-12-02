@@ -60,17 +60,18 @@ describe('POST /auth/logout', () => {
   const signToken = () =>
     jwt.sign({ sub: '1', email: 'user@email.com', type: 'admin', jti: 'token-id' });
 
-  it('should -> host:gateway_port/auth/logout to host:users_port/user/logout', async () => {
-    const destiny = nock('http://localhost:4002/')
-      .post('/user/logout', (body: any) => body.jti === 'token-id' && typeof body.exp === 'number')
-      .reply(200, {});
+  it('should revoke the token and reject it on the next request', async () => {
+    const token = signToken();
 
     await request(app.getHttpServer())
       .post('/auth/logout')
-      .set('Authorization', `Bearer ${signToken()}`)
-      .expect(200, {});
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
 
-    expect(destiny.isDone()).toBe(true);
+    await request(app.getHttpServer())
+      .post('/auth/logout')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(401);
   });
 
   it('should return 401 when authorization header is missing', async () => {

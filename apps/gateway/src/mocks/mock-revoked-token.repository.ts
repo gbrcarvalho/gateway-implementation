@@ -1,5 +1,5 @@
-import { Injectable } from "@nestjs/common"
-import { RevokedTokenRepository } from "../domain/outbound-ports.js"
+import { Injectable } from '@nestjs/common'
+import { RevokedTokenRepository } from '../domain/outbound-ports.js'
 
 @Injectable()
 export class MockRevokedTokenRepository implements RevokedTokenRepository {
