@@ -83,6 +83,87 @@ it('should propagate registration errors from the users service', async () => {
   expect(destiny.isDone()).toBe(true);
 });
 
+it('should -> host:gateway_port/auth/forgot-password to host:users_port/user/forgot-password', async () => {
+  const message = 'If the email exists, a reset link has been sent.';
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/forgot-password', { email: 'a@b.co' })
+    .reply(202, { message });
+
+  await request(app.getHttpServer())
+    .post('/auth/forgot-password')
+    .send({ email: 'a@b.co' })
+    .expect(202, { message });
+
+  expect(destiny.isDone()).toBe(true);
+});
+
+it('should propagate forgot-password validation errors', async () => {
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/forgot-password', { email: 'abc' })
+    .reply(400, {
+      statusCode: 400,
+      message: ['email must be an email'],
+    });
+
+  const res = await request(app.getHttpServer())
+    .post('/auth/forgot-password')
+    .send({ email: 'abc' });
+
+  expect(res.status).toBe(400);
+  expect(res.body.message).toEqual(['email must be an email']);
+  expect(destiny.isDone()).toBe(true);
+});
+
+it('should -> host:gateway_port/auth/reset-password to host:users_port/user/reset-password', async () => {
+  const body = { token: 'reset-token', password: 'NewStr0ng!Pass' };
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/reset-password', body)
+    .reply(200, { message: 'Password updated successfully.' });
+
+  await request(app.getHttpServer())
+    .post('/auth/reset-password')
+    .send(body)
+    .expect(200, { message: 'Password updated successfully.' });
+
+  expect(destiny.isDone()).toBe(true);
+});
+
+it('should propagate invalid reset token errors from the users service', async () => {
+  const body = { token: 'invalid', password: 'NewStr0ng!Pass' };
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/reset-password', body)
+    .reply(400, {
+      statusCode: 400,
+      message: 'Invalid or expired password reset token',
+    });
+
+  const res = await request(app.getHttpServer())
+    .post('/auth/reset-password')
+    .send(body);
+
+  expect(res.status).toBe(400);
+  expect(res.body.message).toBe('Invalid or expired password reset token');
+  expect(destiny.isDone()).toBe(true);
+});
+
+it('should propagate weak password errors on reset', async () => {
+  const body = { token: 'reset-token', password: 'weak' };
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/reset-password', body)
+    .reply(422, {
+      statusCode: 422,
+      message: ['Password must be at least 8 characters long'],
+    });
+
+  const res = await request(app.getHttpServer())
+    .post('/auth/reset-password')
+    .send(body);
+
+  expect(res.status).toBe(422);
+  expect(res.body.message).toEqual(['Password must be at least 8 characters long']);
+  expect(destiny.isDone()).toBe(true);
+});
+
 describe('POST /auth/logout', () => {
   const signToken = () =>
     jwt.sign({ sub: '1', email: 'user@email.com', type: 'admin', jti: 'token-id' });

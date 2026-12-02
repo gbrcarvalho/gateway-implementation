@@ -18,3 +18,9 @@ export class WeakPassword extends Error {
     this.reasons = reasons
   }
 }
+
+export class InvalidPasswordResetToken extends Error {
+  constructor() {
+    super('Invalid or expired password reset token')
+  }
+}

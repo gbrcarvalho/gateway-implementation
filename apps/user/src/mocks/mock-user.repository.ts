@@ -30,6 +30,10 @@ export class MockUserRepository implements UserRepository {
     return user
   }
 
+  async findById(id: string): Promise<User | undefined> {
+    return this.users.find((u) => u.id === id)
+  }
+
   async create(user: Omit<User, 'id'>): Promise<User> {
     const createdUser: User = {
       id: randomUUID(),
@@ -39,6 +43,13 @@ export class MockUserRepository implements UserRepository {
     this.users.push(createdUser)
 
     return createdUser
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<void> {
+    const user = this.users.find((u) => u.id === id)
+    if (!user) return
+
+    user.password = passwordHash
   }
 
   private get users(): User[] {
