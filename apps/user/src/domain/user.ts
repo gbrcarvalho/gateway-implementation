@@ -8,8 +8,6 @@ export type TokenPayload = {
   sub: string
   email: string
   type: string
-  iat: number
-  exp: number
   jti: string
 }
 
