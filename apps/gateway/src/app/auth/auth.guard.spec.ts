@@ -1,0 +1,60 @@
+import { ExecutionContext, UnauthorizedException } from '@nestjs/common'
+import { AuthGuard, AuthenticatedRequest } from './auth.guard.js'
+import { TokenPayload, TokenVerificator } from '../../domain/outbound-ports.js'
+
+function contextWith(authorization?: string): ExecutionContext {
+  const request = { headers: { authorization } }
+
+  return {
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext
+}
+
+describe('AuthGuard', () => {
+  const payload: TokenPayload = {
+    sub: '1',
+    email: 'user@email.com',
+    type: 'admin',
+    jti: 'token-id',
+    exp: 1893456000,
+  }
+
+  let verify: ReturnType<typeof vi.fn>
+  let guard: AuthGuard
+
+  beforeEach(() => {
+    verify = vi.fn()
+    guard = new AuthGuard({ verify } as unknown as TokenVerificator)
+  })
+
+  it('should allow a valid bearer token and attach the payload to the request', () => {
+    verify.mockReturnValue(payload)
+    const context = contextWith('Bearer valid-token')
+
+    expect(guard.canActivate(context)).toBe(true)
+    expect(verify).toHaveBeenCalledWith('valid-token')
+    expect(context.switchToHttp().getRequest<AuthenticatedRequest>().user).toEqual(payload)
+  })
+
+  it('should throw an error when authorization header is missing', () => {
+    expect(() => guard.canActivate(contextWith())).toThrow(UnauthorizedException)
+    expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('should throw an error when scheme is not Bearer', () => {
+    expect(() => guard.canActivate(contextWith('Basic valid-token'))).toThrow(
+      UnauthorizedException,
+    )
+    expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('should throw an error when token verification fails', () => {
+    verify.mockImplementation(() => {
+      throw new Error('invalid signature')
+    })
+
+    expect(() => guard.canActivate(contextWith('Bearer invalid-token'))).toThrow(
+      UnauthorizedException,
+    )
+  })
+})
