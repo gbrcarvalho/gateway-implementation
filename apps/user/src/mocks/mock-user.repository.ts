@@ -1,20 +1,49 @@
-import { Injectable } from "@nestjs/common"
-import { User } from "../domain/user.js"
-import { UserRepository } from "../domain/outbound-ports.js"
+import { Injectable } from '@nestjs/common'
+import { hashSync } from 'bcryptjs'
+import { randomUUID } from 'node:crypto'
+import { User } from '../domain/user.js'
+import { UserRepository } from '../domain/outbound-ports.js'
 
-@Injectable()
-export class MockUserRepository implements UserRepository {
-  private readonly db: User[] = [
+const SALT_ROUNDS = 10
+
+function defaultUsers(): User[] {
+  return [
     {
       id: '1',
       email: 'user@email.com',
-      password: '0918273645'
-    }
+      password: hashSync('0918273645', SALT_ROUNDS),
+    },
   ]
+}
+
+@Injectable()
+export class MockUserRepository implements UserRepository {
+  private db?: User[]
+
+  seed(users: User[]): void {
+    this.db = [...users]
+  }
 
   async findByEmail(email: string): Promise<User | undefined> {
-    const user = this.db.find(u => u.email == email)
+    const user = this.users.find((u) => u.email === email)
 
     return user
+  }
+
+  async create(user: Omit<User, 'id'>): Promise<User> {
+    const createdUser: User = {
+      id: randomUUID(),
+      ...user,
+    }
+
+    this.users.push(createdUser)
+
+    return createdUser
+  }
+
+  private get users(): User[] {
+    this.db ??= defaultUsers()
+
+    return this.db
   }
 }

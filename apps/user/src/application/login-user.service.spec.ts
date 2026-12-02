@@ -1,7 +1,9 @@
 import { InvalidCredentials } from "../domain/errors.js"
+import { User } from "../domain/user.js"
 import { LoginUserCredentials, LoginUserService } from "./login-user.service.js"
 import { MockUserRepository } from "../mocks/mock-user.repository.js"
 import { MockTokenGenerator } from "../mocks/mock-token-generator.service.js"
+import { MockPasswordHasher } from "../mocks/mock-password-hasher.service.js"
 
 describe('Login Feature', () => {
   let loginService: LoginUserService
@@ -20,10 +22,20 @@ describe('Login Feature', () => {
     password: 'whatever'
   }
 
+  const existingUser: User = {
+    id: '1',
+    email: 'user@email.com',
+    password: 'hashed:0918273645'
+  }
+
   beforeEach(() => {
+    const userRepository = new MockUserRepository()
+    userRepository.seed([existingUser])
+
     loginService = new LoginUserService(
-      new MockUserRepository(),
-      new MockTokenGenerator()
+      userRepository,
+      new MockTokenGenerator(),
+      new MockPasswordHasher()
     )
   })
 

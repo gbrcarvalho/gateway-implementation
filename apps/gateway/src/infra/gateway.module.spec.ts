@@ -56,6 +56,33 @@ it('should -> host:gateway_port/auth/login to host:users_port/user/login with er
   expect(destiny.isDone()).toBe(true);
 });
 
+it('should -> host:gateway_port/auth/register to host:users_port/user/register', async () => {
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/register', {})
+    .reply(201, { id: '1', email: 'a@b.co' });
+
+  await request(app.getHttpServer())
+    .post('/auth/register')
+    .send({})
+    .expect(201, { id: '1', email: 'a@b.co' });
+
+  expect(destiny.isDone()).toBe(true);
+});
+
+it('should propagate registration errors from the users service', async () => {
+  const destiny = nock('http://localhost:4002/')
+    .post('/user/register', {})
+    .reply(409, { statusCode: 409, message: 'Email already in use!' });
+
+  const res = await request(app.getHttpServer())
+    .post('/auth/register')
+    .send({});
+
+  expect(res.status).toBe(409);
+  expect(res.body.message).toBe('Email already in use!');
+  expect(destiny.isDone()).toBe(true);
+});
+
 describe('POST /auth/logout', () => {
   const signToken = () =>
     jwt.sign({ sub: '1', email: 'user@email.com', type: 'admin', jti: 'token-id' });

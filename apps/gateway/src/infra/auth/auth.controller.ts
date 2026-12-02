@@ -22,6 +22,16 @@ export class AuthController {
     return data
   }
 
+  @HttpCode(201)
+  @Post(routes.auth.register.$)
+  async register(@Body() body: { email: string, password: string }) {
+    const { data } = await firstValueFrom(
+      this.http.post(routes.auth.register.destiny, body)
+    )
+
+    return data
+  }
+
   @UseGuards(AuthGuard)
   @HttpCode(200)
   @Post(routes.auth.logout.$)

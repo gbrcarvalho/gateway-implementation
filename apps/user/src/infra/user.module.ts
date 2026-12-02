@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { UserController } from './user.controller.js';
 import { LoginUserService } from '../application/login-user.service.js';
-import { UserRepository } from '../domain/outbound-ports.js';
+import { CreateUserService } from '../application/create-user.service.js';
+import { PasswordHasher, TokenGenerator, UserRepository } from '../domain/outbound-ports.js';
 import { MockUserRepository } from '../mocks/mock-user.repository.js';
-import { TokenGenerator } from '../domain/outbound-ports.js';
 import { JwtModule } from '@nestjs/jwt';
 import { TokenGeneratorService } from './token-generator.service.js';
+import { BcryptPasswordHasher } from './password-hasher.service.js';
 
 @Module({
   imports: [
@@ -17,8 +18,10 @@ import { TokenGeneratorService } from './token-generator.service.js';
   controllers: [UserController],
   providers: [
     LoginUserService,
+    CreateUserService,
     { provide: UserRepository, useClass: MockUserRepository },
     { provide: TokenGenerator, useClass: TokenGeneratorService },
+    { provide: PasswordHasher, useClass: BcryptPasswordHasher },
   ],
 })
 export class UserModule {}
