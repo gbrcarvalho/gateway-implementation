@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
-import { routes } from '../routes.js';
+import { routes } from '../../../routes.js';
 import { AuthGuard, type AuthenticatedRequest } from './auth.guard.js';
 import { LogoutService } from '../../application/logout.service.js';
 

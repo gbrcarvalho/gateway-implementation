@@ -8,8 +8,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthGuard } from './auth/auth.guard.js';
 import { LogoutService } from '../application/logout.service.js';
 import { RevokedTokenRepository, TokenVerificator } from '../domain/outbound-ports.js';
-import { TokenVerificatorService } from '../infra/token-verificator.service.js';
-import { InMemoryTokenRepository } from '../infra/in-memory-token-repository.js';
+import { TokenVerificatorService } from './token-verificator.service.js';
+import { InMemoryTokenRepository } from './in-memory-token-repository.js';
 
 @Module({
   imports: [

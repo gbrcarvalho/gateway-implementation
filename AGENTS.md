@@ -21,9 +21,9 @@ cliente -> gateway (4001) -> /auth/login -> user (4002) /user/login -> JWT
 cliente -> gateway (4001) -> /auth/logout (AuthGuard + revogação local) -> 200
 ```
 
-As rotas do gateway ficam centralizadas em `apps/gateway/src/app/routes.ts`
-(`destiny` = URL do serviço interno, `gateway` = URL pública). Ao criar uma rota
-nova, registre-a lá em vez de espalhar strings pelo código.
+As rotas do gateway ficam centralizadas em `apps/gateway/routes.ts` (raiz do app,
+fora de `src/`): `destiny` = URL do serviço interno, `gateway` = URL pública. Ao
+criar uma rota nova, registre-a lá em vez de espalhar strings pelo código.
 
 ### Rotas
 
@@ -60,7 +60,10 @@ tsconfig da raiz — isso coloca duas cópias do NestJS no mesmo programa e queb
 
 ### `apps/gateway` (ports & adapters leve)
 
-- `src/main.ts` -> bootstrap, porta via `PORT` (fallback 4001).
+- `routes.ts` (raiz do app) -> mapa de rotas (`destiny`/`gateway`); importado como
+  `../../../routes.js` a partir de `src/infra/auth/`.
+- `src/main.ts` -> bootstrap, porta via `PORT` (fallback 4001); importa
+  `./infra/gateway.module.js`.
 - `src/domain/outbound-ports.ts` -> portas `TokenVerificator` e `RevokedTokenRepository`
   (abstratas) e o tipo `TokenPayload`.
 - `src/application/logout.service.ts` -> `LogoutService`, revoga o token no repositório.
@@ -68,20 +71,21 @@ tsconfig da raiz — isso coloca duas cópias do NestJS no mesmo programa e queb
   `TokenVerificator` usando `JwtService.verify`.
 - `src/infra/in-memory-token-repository.ts` -> `InMemoryTokenRepository`, guarda os `jti`
   revogados em memória e agenda a limpeza com `setTimeout` usando `exp`.
-- `src/app/auth/auth.guard.ts` -> `AuthGuard` (CanActivate): extrai o Bearer token, valida via
-  `TokenVerificator`, rejeita token revogado e injeta o payload em `request.user`.
-- `src/app/gateway.module.ts` -> módulo raiz; registra `GatewayController`, `AuthController`,
+- `src/infra/auth/auth.guard.ts` -> `AuthGuard` (CanActivate): extrai o Bearer token, valida
+  via `TokenVerificator`, rejeita token revogado e injeta o payload em `request.user`.
+- `src/infra/gateway.module.ts` -> módulo raiz; registra `GatewayController`, `AuthController`,
   `HttpModule`, `JwtModule` (mesmo segredo do `user`), `AuthGuard`, `LogoutService` e os
   providers `TokenVerificator`/`RevokedTokenRepository`, além do `GatewayExceptionFilter`.
-- `src/app/gateway.controller.ts` -> `GET /health`.
-- `src/app/auth/auth.controller.ts` -> proxy de `/auth/login`; `/auth/logout` é protegido pelo
-  `AuthGuard` e revoga o token localmente (não chama o `user`).
-- `src/app/gateway-exception.filter.ts` -> normaliza erros remotos (`{ statusCode, message }`)
-  e `HttpException` para o mesmo formato de resposta, com `timestamp`.
+- `src/infra/gateway.controller.ts` -> `GET /health`.
+- `src/infra/auth/auth.controller.ts` -> proxy de `/auth/login`; `/auth/logout` é protegido
+  pelo `AuthGuard` e revoga o token localmente (não chama o `user`).
+- `src/infra/gateway-exception.filter.ts` -> normaliza erros remotos
+  (`{ statusCode, message }`) e `HttpException` para o mesmo formato de resposta, com
+  `timestamp`.
 - `src/mocks/` -> `MockRevokedTokenRepository` (usado nos testes).
-- O gateway é **fino**: sem regra de negócio. Ele valida pouco, repassa e traduz erros.
-  Separa porta (`domain/`) de adapter (`infra/`), com uma camada de aplicação mínima
-  (`LogoutService`); o controller orquestra o proxy.
+- O gateway é **fino**: faz proxy do login e mantém só a autenticação (validação +
+  revogação de token). Separa porta (`domain/`) de adapter (`infra/`), com uma camada de
+  aplicação mínima (`LogoutService`); o controller orquestra o proxy e o logout.
 
 ### `apps/user` (hexagonal / ports & adapters)
 
@@ -108,8 +112,8 @@ O `user` **emite** o JWT; validação e revogação ficam no gateway.
 | Contrato HTTP do `user` (login) | `apps/user/src/infra/user.module.spec.ts` |
 | Geração de token JWT | `apps/user/src/infra/token-generator.service.spec.ts` |
 | Logout (gateway) | `apps/gateway/src/application/logout.service.spec.ts` |
-| `AuthGuard` (Bearer, 401, payload, revogação) | `apps/gateway/src/app/auth/auth.guard.spec.ts` |
-| Health, proxy de login e revogação no gateway | `apps/gateway/src/app/gateway.module.spec.ts` |
+| `AuthGuard` (Bearer, 401, payload, revogação) | `apps/gateway/src/infra/auth/auth.guard.spec.ts` |
+| Health, proxy de login e revogação no gateway | `apps/gateway/src/infra/gateway.module.spec.ts` |
 
 ## Convenções
 
@@ -134,10 +138,12 @@ O `user` **emite** o JWT; validação e revogação ficam no gateway.
 
 - A rota de destino em `routes.ts` precisa espelhar o path real do controller do `user`
   (`/user/login`); o logout é local no gateway. Há teste de contrato em
-  `apps/gateway/src/app/gateway.module.spec.ts`.
-- Portas e URLs estão hardcoded em `routes.ts`; `PORT` só afeta o listen.
+  `apps/gateway/src/infra/gateway.module.spec.ts`.
+- Portas e URLs estão hardcoded em `apps/gateway/routes.ts`; `PORT` só afeta o listen.
+- `routes.ts` fica na raiz do app (fora de `src/`), então não é coberto por
+  `oxlint --type-aware src/ test/` nem pela cobertura do Vitest (`src/**/*.ts`).
 - Segredo JWT hardcoded nos dois apps (`apps/user/src/infra/user.module.ts` e
-  `apps/gateway/src/app/gateway.module.ts`) e precisa ser o mesmo — não usar em produção.
+  `apps/gateway/src/infra/gateway.module.ts`) e precisa ser o mesmo — não usar em produção.
 - O `TokenPayload` do gateway inclui `exp` porque `InMemoryTokenRepository.revoke` usa
   `exp * 1000` para agendar a limpeza; `exp` é claim padrão do JWT, devolvido por
   `JwtService.verify`.
