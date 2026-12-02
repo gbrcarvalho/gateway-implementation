@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, UseFilters, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, UseFilters } from '@nestjs/common';
 import { LoginUserService } from '../application/login-user.service.js';
 import { InvalidCredentialsFilter } from './filters/invalid-credentials.filter.js';
 import { LoginUserDto, LoginUserResDto } from './dtos/login-user.dto.js';

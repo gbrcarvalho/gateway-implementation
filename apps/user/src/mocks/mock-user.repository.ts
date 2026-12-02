@@ -18,16 +18,3 @@ export class MockUserRepository implements UserRepository {
     return user
   }
 }
-
-const Users = [
-  {
-    email: 'user@email.com',
-    password: '0918273645'
-  }
-]
-
-function findByEmail(email: string) {
-  const user = Users.find(u => u.email == email)
-
-  return user
-}

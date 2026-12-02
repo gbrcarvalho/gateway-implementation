@@ -28,9 +28,9 @@ it('should return ok when GET /health', async () => {
   })
 });
 
-it('should -> host:gateway_port/auth/login to host:users_port/users/login', async () => {
+it('should -> host:gateway_port/auth/login to host:users_port/user/login', async () => {
   const destiny = nock('http://localhost:4002/')
-    .post('/users/login', {})
+    .post('/user/login', {})
     .reply(200, {});
 
   await request(app.getHttpServer())
@@ -41,9 +41,9 @@ it('should -> host:gateway_port/auth/login to host:users_port/users/login', asyn
   expect(destiny.isDone()).toBe(true);
 });
 
-it('should -> host:gateway_port/auth/login to host:users_port/users/login with error', async () => {
+it('should -> host:gateway_port/auth/login to host:users_port/user/login with error', async () => {
   const destiny = nock('http://localhost:4002/')
-    .post('/users/login', {})
+    .post('/user/login', {})
     .reply(401, { statusCode: 401, message: 'Unauthorized' });
 
   const res = await request(app.getHttpServer())
