@@ -10,7 +10,7 @@ Monorepo **sem workspaces npm** com dois serviços NestJS independentes, em ESM 
 | App            | Porta padrão | Responsabilidade                                              |
 | -------------- | ------------ | ------------------------------------------------------------- |
 | `apps/gateway` | 4001         | API gateway: expõe rotas, faz proxy e revoga tokens           |
-| `apps/user`    | 4002         | Serviço de usuários: cadastro, login e emissão de JWT         |
+| `apps/user`    | 4002         | Serviço de usuários: cadastro, login, recuperação de senha e emissão de JWT |
 
 `utils/` contém helpers compartilhados (`joinUrl`, classe `Requests`), sem build próprio.
 
@@ -68,8 +68,9 @@ npm run format      # prettier
 ```
 
 Sempre que alterar código, rode no app alterado: `npm run lint`, `npm test` e `npm run build`.
-Não há script de teste na raiz que agregue os dois apps. Cada app tem seu próprio
-`package-lock.json`: ao adicionar dependência, rode `npm install` no app afetado e versione o lock.
+O script de teste da raiz não é o caminho suportado e não cobre os apps: rode os testes dentro
+de cada app. Cada app tem seu próprio `package-lock.json`: ao adicionar dependência, rode
+`npm install` no app afetado e versione o lock.
 
 O `tsconfig.json` da raiz cobre apenas arquivos da raiz (`vitest.config.*`, `utils/`) e **exclui
 `apps/`**: cada app tem seu próprio `tsconfig.json` e `node_modules`. Não inclua `apps/` no
@@ -97,15 +98,17 @@ tsconfig da raiz — isso coloca duas cópias do NestJS no mesmo programa e queb
   `HttpModule`, `JwtModule` (mesmo segredo do `user`), `AuthGuard`, `LogoutService` e os
   providers `TokenVerificator`/`RevokedTokenRepository`, além do `GatewayExceptionFilter`.
 - `src/infra/gateway.controller.ts` -> `GET /health`.
-- `src/infra/auth/auth.controller.ts` -> proxy de `/auth/login` e `/auth/register`;
-  `/auth/logout` é protegido pelo `AuthGuard` e revoga o token localmente (não chama o `user`).
+- `src/infra/auth/auth.controller.ts` -> proxy de `/auth/login`, `/auth/register`,
+  `/auth/forgot-password` e `/auth/reset-password`; `/auth/logout` é protegido pelo
+  `AuthGuard` e revoga o token localmente (não chama o `user`).
 - `src/infra/gateway-exception.filter.ts` -> normaliza erros remotos
   (`{ statusCode, message }`) e `HttpException` para o mesmo formato de resposta, com
   `timestamp`.
 - `src/mocks/` -> `MockRevokedTokenRepository` (usado nos testes).
-- O gateway é **fino**: faz proxy do login/cadastro e mantém só a autenticação (validação +
-  revogação de token). Separa porta (`domain/`) de adapter (`infra/`), com uma camada de
-  aplicação mínima (`LogoutService`); o controller orquestra o proxy e o logout.
+- O gateway é **fino**: faz proxy do login, cadastro e recuperação de senha e mantém só a
+  autenticação (validação + revogação de token). Separa porta (`domain/`) de adapter
+  (`infra/`), com uma camada de aplicação mínima (`LogoutService`); o controller orquestra
+  o proxy e o logout.
 
 ### `apps/user` (hexagonal / ports & adapters)
 
@@ -125,7 +128,7 @@ tsconfig da raiz — isso coloca duas cópias do NestJS no mesmo programa e queb
   porta `PasswordHasher`), `InMemoryPasswordResetTokenRepository`,
   `CryptoPasswordResetTokenGenerator` (`node:crypto`, SHA-256), notifiers
   (`ConsolePasswordResetNotifier` e `BrevoPasswordResetNotifier` via `fetch` nativo),
-  `user.module.ts`.
+  `password-reset-link.ts` (monta o link com `PASSWORD_RESET_URL`) e `user.module.ts`.
 - `src/mocks/` -> implementações fake usadas no módulo e nos testes:
   `MockUserRepository` (persistência em memória, seed com bcrypt), `MockTokenGenerator`,
   `MockPasswordHasher`, `MockPasswordResetNotifier`, `MockPasswordResetTokenGenerator`.
@@ -186,7 +189,8 @@ O `user` **emite** o JWT; validação e revogação ficam no gateway.
 ## Pontos de atenção (dívida técnica conhecida)
 
 - A rota de destino em `routes.ts` precisa espelhar o path real do controller do `user`
-  (`/user/login`, `/user/register`); o logout é local no gateway. Há teste de contrato em
+  (`/user/login`, `/user/register`, `/user/forgot-password`, `/user/reset-password`);
+  o logout é local no gateway. Há teste de contrato em
   `apps/gateway/src/infra/gateway.module.spec.ts`.
 - Portas e URLs estão hardcoded em `apps/gateway/routes.ts`; `PORT` só afeta o listen.
 - `routes.ts` fica na raiz do app (fora de `src/`), então não é coberto por
@@ -213,4 +217,4 @@ O `user` **emite** o JWT; validação e revogação ficam no gateway.
   estar verificado; um domínio próprio verificado melhora a entregabilidade.
 - O `bcrypt` limita a senha a 72 bytes; a política de senha do `user` limita a 72 caracteres.
 - `utils/requests.ts` contém `console.log` de debug.
-- `apps/user/dist/` está versionado/gerado no diretório do app.
+- `apps/user/dist/` e `apps/gateway/dist/` são gerados localmente e ignorados pelo Git.
